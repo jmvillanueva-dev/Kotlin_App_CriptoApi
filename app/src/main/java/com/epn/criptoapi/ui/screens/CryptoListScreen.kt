@@ -7,8 +7,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.epn.criptoapi.data.model.Crypto
+import com.epn.criptoapi.data.repository.FavoritesRepository
 import com.epn.criptoapi.ui.viewmodel.CryptoUiState
 import com.epn.criptoapi.ui.viewmodel.CryptoViewModel
 import java.text.NumberFormat
@@ -34,10 +37,12 @@ import java.util.*
 @Composable
 fun CryptoListScreen(
     viewModel: CryptoViewModel = viewModel(),
+    favoritesRepository: FavoritesRepository,
     onCryptoClick: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val favorites by favoritesRepository.favorites.collectAsState()
 
     Scaffold(
         topBar = {
@@ -87,7 +92,9 @@ fun CryptoListScreen(
                     } else {
                         CryptoList(
                             cryptos = state.cryptos,
-                            onCryptoClick = onCryptoClick
+                            favorites = favorites,
+                            onCryptoClick = onCryptoClick,
+                            onFavoriteClick = { favoritesRepository.toggleFavorite(it) }
                         )
                     }
                 }
@@ -130,7 +137,9 @@ fun SearchBar(
 @Composable
 fun CryptoList(
     cryptos: List<Crypto>,
-    onCryptoClick: (String) -> Unit
+    favorites: Set<String>,
+    onCryptoClick: (String) -> Unit,
+    onFavoriteClick: (String) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -139,7 +148,9 @@ fun CryptoList(
         items(cryptos, key = { it.id }) { crypto ->
             CryptoCard(
                 crypto = crypto,
-                onClick = { onCryptoClick(crypto.id) }
+                isFavorite = crypto.id in favorites,
+                onClick = { onCryptoClick(crypto.id) },
+                onFavoriteClick = { onFavoriteClick(crypto.id) }
             )
         }
     }
@@ -151,7 +162,9 @@ fun CryptoList(
 @Composable
 fun CryptoCard(
     crypto: Crypto,
-    onClick: () -> Unit
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onFavoriteClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -221,6 +234,17 @@ fun CryptoCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = changeColor,
                     fontWeight = FontWeight.Medium
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Botón de favorito
+            IconButton(onClick = onFavoriteClick) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Quitar de favoritos" else "Agregar a favoritos",
+                    tint = if (isFavorite) Color(0xFFE91E63) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

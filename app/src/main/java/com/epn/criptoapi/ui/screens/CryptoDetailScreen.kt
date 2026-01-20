@@ -7,7 +7,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.epn.criptoapi.data.model.CryptoDetail
+import com.epn.criptoapi.data.repository.FavoritesRepository
 import com.epn.criptoapi.ui.viewmodel.CryptoDetailUiState
 import com.epn.criptoapi.ui.viewmodel.CryptoDetailViewModel
 import java.text.NumberFormat
@@ -34,9 +37,12 @@ import java.util.*
 fun CryptoDetailScreen(
     cryptoId: String,
     viewModel: CryptoDetailViewModel,
+    favoritesRepository: FavoritesRepository,
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val favorites by favoritesRepository.favorites.collectAsState()
+    val isFavorite = cryptoId in favorites
 
     // Cargar datos cuando cambia el ID
     LaunchedEffect(cryptoId) {
@@ -67,6 +73,15 @@ fun CryptoDetailScreen(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
                 actions = {
+                    // Botón de favorito
+                    IconButton(onClick = { favoritesRepository.toggleFavorite(cryptoId) }) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = if (isFavorite) "Quitar de favoritos" else "Agregar a favoritos",
+                            tint = if (isFavorite) Color(0xFFE91E63) else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    // Botón de refrescar
                     IconButton(onClick = { viewModel.loadCryptoDetail(cryptoId) }) {
                         Icon(
                             Icons.Default.Refresh,

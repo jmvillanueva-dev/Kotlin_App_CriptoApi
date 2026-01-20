@@ -2,14 +2,17 @@ package com.epn.criptoapi.ui.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -17,11 +20,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.epn.criptoapi.data.repository.FavoritesRepository
 import com.epn.criptoapi.ui.screens.CryptoDetailScreen
 import com.epn.criptoapi.ui.screens.CryptoListScreen
+import com.epn.criptoapi.ui.screens.FavoritesScreen
 import com.epn.criptoapi.ui.screens.TrendingScreen
 import com.epn.criptoapi.ui.viewmodel.CryptoDetailViewModel
 import com.epn.criptoapi.ui.viewmodel.CryptoViewModel
+import com.epn.criptoapi.ui.viewmodel.FavoritesViewModel
 import com.epn.criptoapi.ui.viewmodel.TrendingViewModel
 
 /**
@@ -30,6 +36,7 @@ import com.epn.criptoapi.ui.viewmodel.TrendingViewModel
 sealed class Screen(val route: String) {
     object Market : Screen("market")
     object Trending : Screen("trending")
+    object Favorites : Screen("favorites")
     object Detail : Screen("detail/{cryptoId}") {
         fun createRoute(cryptoId: String) = "detail/$cryptoId"
     }
@@ -51,13 +58,20 @@ data class BottomNavItem(
 @Composable
 fun MainScreen() {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    
+    // Repositorio de favoritos (singleton)
+    val favoritesRepository = remember { FavoritesRepository.getInstance(context) }
     
     // ViewModels compartidos para mantener estado entre navegaciones
     val cryptoViewModel: CryptoViewModel = viewModel()
     val trendingViewModel: TrendingViewModel = viewModel()
     val detailViewModel: CryptoDetailViewModel = viewModel()
+    val favoritesViewModel: FavoritesViewModel = viewModel(
+        factory = FavoritesViewModel.Factory(favoritesRepository)
+    )
     
-    // Items del bottom navigation
+    // Items del bottom navigation con 3 tabs
     val bottomNavItems = listOf(
         BottomNavItem(
             title = "Mercado",
@@ -70,6 +84,12 @@ fun MainScreen() {
             selectedIcon = Icons.Filled.Star,
             unselectedIcon = Icons.Outlined.Star,
             route = Screen.Trending.route
+        ),
+        BottomNavItem(
+            title = "Favoritos",
+            selectedIcon = Icons.Filled.Favorite,
+            unselectedIcon = Icons.Outlined.FavoriteBorder,
+            route = Screen.Favorites.route
         )
     )
     
@@ -78,7 +98,11 @@ fun MainScreen() {
     val currentRoute = navBackStackEntry?.destination?.route
     
     // Determinar si mostrar el BottomBar (no mostrar en pantalla de detalle)
-    val showBottomBar = currentRoute in listOf(Screen.Market.route, Screen.Trending.route)
+    val showBottomBar = currentRoute in listOf(
+        Screen.Market.route, 
+        Screen.Trending.route, 
+        Screen.Favorites.route
+    )
 
     Scaffold(
         bottomBar = {
@@ -137,6 +161,7 @@ fun MainScreen() {
             composable(Screen.Market.route) {
                 CryptoListScreen(
                     viewModel = cryptoViewModel,
+                    favoritesRepository = favoritesRepository,
                     onCryptoClick = { cryptoId ->
                         navController.navigate(Screen.Detail.createRoute(cryptoId))
                     }
@@ -147,6 +172,17 @@ fun MainScreen() {
             composable(Screen.Trending.route) {
                 TrendingScreen(
                     viewModel = trendingViewModel,
+                    favoritesRepository = favoritesRepository,
+                    onCryptoClick = { cryptoId ->
+                        navController.navigate(Screen.Detail.createRoute(cryptoId))
+                    }
+                )
+            }
+            
+            // Pantalla de Favoritos
+            composable(Screen.Favorites.route) {
+                FavoritesScreen(
+                    viewModel = favoritesViewModel,
                     onCryptoClick = { cryptoId ->
                         navController.navigate(Screen.Detail.createRoute(cryptoId))
                     }
@@ -166,6 +202,7 @@ fun MainScreen() {
                 CryptoDetailScreen(
                     cryptoId = cryptoId,
                     viewModel = detailViewModel,
+                    favoritesRepository = favoritesRepository,
                     onBackClick = {
                         navController.popBackStack()
                     }

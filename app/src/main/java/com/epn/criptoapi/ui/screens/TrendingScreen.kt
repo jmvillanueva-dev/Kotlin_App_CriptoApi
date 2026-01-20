@@ -7,7 +7,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.epn.criptoapi.data.model.TrendingCoin
+import com.epn.criptoapi.data.repository.FavoritesRepository
 import com.epn.criptoapi.ui.viewmodel.TrendingUiState
 import com.epn.criptoapi.ui.viewmodel.TrendingViewModel
 
@@ -32,9 +35,11 @@ import com.epn.criptoapi.ui.viewmodel.TrendingViewModel
 @Composable
 fun TrendingScreen(
     viewModel: TrendingViewModel = viewModel(),
+    favoritesRepository: FavoritesRepository,
     onCryptoClick: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val favorites by favoritesRepository.favorites.collectAsState()
 
     Scaffold(
         topBar = {
@@ -71,7 +76,9 @@ fun TrendingScreen(
                 is TrendingUiState.Success -> {
                     TrendingList(
                         coins = state.coins,
-                        onCryptoClick = onCryptoClick
+                        favorites = favorites,
+                        onCryptoClick = onCryptoClick,
+                        onFavoriteClick = { favoritesRepository.toggleFavorite(it) }
                     )
                 }
                 is TrendingUiState.Error -> {
@@ -88,7 +95,9 @@ fun TrendingScreen(
 @Composable
 fun TrendingList(
     coins: List<TrendingCoin>,
-    onCryptoClick: (String) -> Unit
+    favorites: Set<String>,
+    onCryptoClick: (String) -> Unit,
+    onFavoriteClick: (String) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -107,7 +116,9 @@ fun TrendingList(
             TrendingCoinCard(
                 coin = coin,
                 position = index + 1,
-                onClick = { onCryptoClick(coin.id) }
+                isFavorite = coin.id in favorites,
+                onClick = { onCryptoClick(coin.id) },
+                onFavoriteClick = { onFavoriteClick(coin.id) }
             )
         }
     }
@@ -117,7 +128,9 @@ fun TrendingList(
 fun TrendingCoinCard(
     coin: TrendingCoin,
     position: Int,
-    onClick: () -> Unit
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onFavoriteClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -200,6 +213,15 @@ fun TrendingCoinCard(
                     text = "Score: ${coin.score + 1}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Botón de favorito
+            IconButton(onClick = onFavoriteClick) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Quitar de favoritos" else "Agregar a favoritos",
+                    tint = if (isFavorite) Color(0xFFE91E63) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
